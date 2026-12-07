@@ -133,6 +133,8 @@ const LEGAL_TAKEOVER = 'Wichtiger Hinweis: Eine Vertragsübernahme oder ein Miet
 const S = {user:null, profile:null, members:[], unread:0};
 const isCompany = () => S.profile?.account_type === 'company';
 const imgUrl = p => sb.storage.from('listing-images').getPublicUrl(p).data.publicUrl;
+const cssUrl = u => "url('" + encodeURI(String(u)).replace(/'/g,'%27').replace(/\(/g,'%28').replace(/\)/g,'%29') + "')";
+function swapSearch(el){ F.offer = 'swap'; F.q = el.dataset.d || ''; }
 const logoUrl = p => p ? sb.storage.from('company-logos').getPublicUrl(p).data.publicUrl : null;
 const msg = (t, k='err') => `<div class="${k === 'ok' ? 'okmsg' : 'err'}">${esc(t)}</div>`;
 const nice = e => (e?.message || String(e));
@@ -223,7 +225,7 @@ async function loadFavs(){
 
 function listingCard(l){
   const imgs = (l.listing_images||[]).sort((a,b)=>a.sort-b.sort);
-  const bg = imgs[0] ? `style="background-image:url('${esc(imgUrl(imgs[0].path))}')"` : '';
+  const bg = imgs[0] ? `style="background-image:${esc(cssUrl(imgUrl(imgs[0].path)))}"` : '';
   const comp = l.company_profiles;
   const tags = `<span class="tag ${comp ? 'dark' : ''}">${comp ? 'Gewerblicher Anbieter' : 'Privatangebot'}</span><span class="tag">${esc(OFFER_TAG[l.offer_type])}</span>`;
   return `<a class="lcard" href="#/wohnung/${l.id}">
@@ -340,7 +342,7 @@ async function viewDetail(id){
     ...(l.rent_end ? [['Mietende', dd(l.rent_end)]] : []), ...(l.deposit ? [['Kaution', eur(l.deposit)]] : []),
     ['Möbliert', yn(l.furnished)],['Balkon', yn(l.balcony)],['Einbauküche', yn(l.kitchen)],['Aufzug', yn(l.elevator)],['Haustiere', yn(l.pets_allowed)],['WBS nötig', yn(l.wbs_required)]];
   const energy = l.energy_certificate ? `<p class="meta"><b>Energieausweis:</b> ${esc(l.energy_certificate)}${l.energy_class ? ', Klasse ' + esc(l.energy_class) : ''}${l.energy_value ? ', ' + esc(l.energy_value) + ' kWh/(m²·a)' : ''}${l.energy_carrier ? ', ' + esc(l.energy_carrier) : ''}</p>` : '';
-  const swap = l.offer_type === 'swap' ? `<div class="panel"><h3>Gesucht im Tausch</h3><p>Bezirk: ${esc(l.swap_district||'–')} · Zimmer: ${esc(l.swap_rooms||'–')} · Fläche: ${l.swap_area_sqm ? esc(l.swap_area_sqm)+' m²' : '–'} · max. Warmmiete: ${eur(l.swap_max_warm_rent)}</p><p>${esc(l.swap_wishes||'')}</p><a class="btn sm sec" href="#/" onclick="F.offer='swap';F.q='${esc(l.swap_district||'')}'">Passende Tauschgesuche suchen</a></div>` : '';
+  const swap = l.offer_type === 'swap' ? `<div class="panel"><h3>Gesucht im Tausch</h3><p>Bezirk: ${esc(l.swap_district||'–')} · Zimmer: ${esc(l.swap_rooms||'–')} · Fläche: ${l.swap_area_sqm ? esc(l.swap_area_sqm)+' m²' : '–'} · max. Warmmiete: ${eur(l.swap_max_warm_rent)}</p><p>${esc(l.swap_wishes||'')}</p><a class="btn sm sec" href="#/" data-d="${esc(l.swap_district||'')}" onclick="swapSearch(this)">Passende Tauschgesuche suchen</a></div>` : '';
   const legal = ['sublet','room_sublet'].includes(l.offer_type) ? `<div class="note">${LEGAL_SUBLET}</div>` : (['takeover','successor','swap'].includes(l.offer_type) ? `<div class="note">${LEGAL_TAKEOVER}</div>` : '');
   const compBox = comp ? `<div class="panel"><div class="tags"><span class="tag dark">Gewerblicher Anbieter</span><span class="tag ${comp.verification==='verified'?'ok':'gray'}">${VERIF[comp.verification]}</span></div>
     ${logoUrl(comp.logo_path) ? `<img src="${esc(logoUrl(comp.logo_path))}" alt="" style="height:52px;max-width:140px;object-fit:contain;float:right;border-radius:8px">` : ''}
