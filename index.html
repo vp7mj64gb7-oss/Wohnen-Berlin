@@ -9,20 +9,26 @@
 <style>
 :root{--navy:#0b2545;--navy2:#13315c;--teal:#14b8a6;--teal-d:#0f8f82;--bg:#f4f7fa;--line:#dbe3ec;--txt:#16253b;--mute:#5d6b7e;--red:#c0392b;--ok:#1e8e5a}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);line-height:1.5;padding-bottom:76px}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);line-height:1.5;padding-bottom:24px}
 a{color:var(--teal-d)}
 header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:20}
 .bar{max-width:1100px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .brand{font-weight:800;font-size:20px;color:#fff;text-decoration:none;letter-spacing:.2px}
 .brand span{color:var(--teal)}
-nav{display:flex;gap:4px}
-nav a{color:#cfe0f2;text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px;position:relative}
+#burger{background:transparent;border:0;width:44px;height:44px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;position:relative}
+#burger:hover{background:var(--navy2)}
+#burger span{display:block;width:24px;height:3px;border-radius:2px;background:#fff}
+#burger .dot{position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--teal);display:none}
+#overlay{position:fixed;inset:0;background:rgba(5,15,30,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
+nav{position:fixed;top:0;right:0;bottom:0;width:min(300px,84vw);background:var(--navy);z-index:50;transform:translateX(100%);transition:transform .22s;padding:max(16px,env(safe-area-inset-top)) 12px 16px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+body.menu #overlay{opacity:1;pointer-events:auto}
+body.menu nav{transform:none}
+nav .nh{display:flex;justify-content:space-between;align-items:center;color:#fff;font-weight:800;font-size:18px;padding:4px 8px 14px}
+nav .nh button{background:transparent;border:0;color:#fff;font-size:26px;cursor:pointer;width:40px;height:40px}
+nav a{color:#cfe0f2;text-decoration:none;padding:14px 14px;border-radius:10px;font-size:17px;display:flex;justify-content:space-between;align-items:center}
 nav a.on,nav a:hover{background:var(--navy2);color:#fff}
+nav hr{border:0;border-top:1px solid var(--navy2);width:100%;margin:8px 0}
 .badge{background:var(--teal);color:#042;border-radius:20px;font-size:11px;font-weight:700;padding:1px 6px;margin-left:4px}
-@media(max-width:760px){
- nav{position:fixed;left:0;right:0;bottom:0;background:var(--navy);padding:6px 4px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;z-index:30;border-top:1px solid var(--navy2)}
- nav a{font-size:11px;padding:6px 4px;text-align:center;flex:1}
-}
 main{max-width:1100px;margin:0 auto;padding:16px}
 .hero{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:16px;padding:28px 20px;margin-bottom:16px}
 .hero h1{margin:0 0 6px;font-size:28px}
@@ -89,8 +95,10 @@ h2{margin:6px 0 12px;color:var(--navy)}
 <body>
 <header><div class="bar">
   <a class="brand" href="#/">Wohnen <span>Berlin</span></a>
-  <nav id="nav"></nav>
+  <button id="burger" aria-label="Menü öffnen"><span></span><span></span><span></span><i class="dot" id="bdot"></i></button>
 </div></header>
+<div id="overlay"></div>
+<nav id="nav" aria-label="Hauptmenü"></nav>
 <main id="app"><div class="empty">Lädt …</div></main>
 <footer>© Wohnen Berlin · <a href="#/impressum">Impressum</a> · <a href="#/datenschutz">Datenschutz</a> · <a href="#/nutzung">Nutzungsbedingungen</a> · <a href="#/kontakt">Kontakt</a></footer>
 
@@ -152,14 +160,23 @@ async function ensureCompany(){
 }
 sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') loadSession().then(route); });
 
+function closeMenu(){ document.body.classList.remove('menu'); }
+function openMenu(){ document.body.classList.add('menu'); }
+$('#burger').onclick = () => document.body.classList.contains('menu') ? closeMenu() : openMenu();
+$('#overlay').onclick = closeMenu;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+
 function renderNav(){
   const h = location.hash || '#/';
-  const items = [['#/','Wohnungssuche'],['#/inserat','Inserat erstellen'],['#/nachrichten','Nachrichten'],['#/merkliste','Merkliste'],['#/konto', S.user ? 'Mein Konto' : 'Anmelden']];
-  $('#nav').innerHTML = items.map(([href,t]) => {
-    const on = href === '#/' ? (h === '#/' || h.startsWith('#/wohnung')) : h.startsWith(href);
-    const b = href === '#/nachrichten' && S.unread ? `<span class="badge">${S.unread}</span>` : '';
-    return `<a href="${href}" class="${on ? 'on' : ''}">${t}${b}</a>`;
-  }).join('');
+  const items = [['#/','🔍 Wohnungssuche'],['#/alle','🏠 Alle Wohnungen'],['#/inserat','➕ Inserat erstellen'],['#/nachrichten','💬 Nachrichten'],['#/merkliste','♡ Merkliste'],['#/konto', S.user ? '👤 Mein Konto' : '👤 Anmelden']];
+  const isOn = href => href === '#/' ? (h === '#/' || h === '' || h.startsWith('#/wohnung')) : h.startsWith(href);
+  $('#nav').innerHTML = `<div class="nh"><span>Wohnen Berlin</span><button aria-label="Menü schließen" onclick="closeMenu()">×</button></div>` +
+    items.map(([href,t]) => {
+      const b = href === '#/nachrichten' && S.unread ? `<span class="badge">${S.unread}</span>` : '';
+      return `<a href="${href}" class="${isOn(href) ? 'on' : ''}" onclick="closeMenu()">${t}${b}</a>`;
+    }).join('') +
+    `<hr><a href="#/impressum" onclick="closeMenu()">Impressum</a><a href="#/datenschutz" onclick="closeMenu()">Datenschutz</a><a href="#/kontakt" onclick="closeMenu()">Kontakt</a>`;
+  $('#bdot').style.display = S.unread ? 'block' : 'none';
 }
 
 // ================= ROUTER =================
@@ -170,6 +187,7 @@ async function route(){
   window.scrollTo(0, 0);
   try {
     if (!p) return viewSearch();
+    if (p === 'alle') return viewAll();
     if (p === 'wohnung') return viewDetail(a);
     if (p === 'anmelden') return viewLogin(a);
     if (p === 'inserat') return viewCreate();
@@ -219,7 +237,8 @@ async function toggleFav(id, btn){
 function viewSearch(){
   app.innerHTML = `
   <div class="hero"><h1>Finde deine Wohnung in Berlin</h1><p>Mietwohnungen, Untermiete, Nachmieter und Wohnungstausch an einem Ort.</p>
-    <input id="fq" placeholder="Bezirk, Ort, Postleitzahl oder Straße" value="${esc(F.q)}"></div>
+    <input id="fq" placeholder="Bezirk, Ort, Postleitzahl oder Straße" value="${esc(F.q)}">
+    <p style="margin:12px 0 0"><a href="#/alle" style="color:#fff;font-weight:600">Alle Wohnungen ansehen (neueste zuerst) →</a></p></div>
   <div class="panel">
     <div class="row">
       <div><label>Anbieter</label><select id="fprov"><option value="">Alle</option><option value="private">Private Anbieter</option><option value="company">Alle gewerblichen</option>${Object.entries(COMPANY_TYPE).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
@@ -283,6 +302,21 @@ async function runSearch(){
   box.innerHTML = list.length
     ? `<p class="meta">${list.length} Angebot${list.length===1?'':'e'} gefunden</p><div class="grid">${list.map(listingCard).join('')}</div>`
     : `<div class="empty"><b>Noch keine passenden Angebote.</b><br>Ändere die Filter oder <a href="#/inserat">erstelle selbst ein Inserat</a>.</div>`;
+}
+
+// ================= ALLE WOHNUNGEN (neueste zuerst) =================
+let allLimit = 24;
+async function viewAll(more){
+  if (more) allLimit += 24; else allLimit = 24;
+  app.innerHTML = '<h2>Alle Wohnungen</h2><p class="meta">Neueste Angebote zuerst · <a href="#/">Zur Suche mit Filtern</a></p><div id="allres"><div class="empty">Lädt …</div></div>';
+  await loadFavs();
+  const {data, error} = await sb.from('listings').select('*, company_profiles(name,company_type,verification,logo_path), listing_images(path,sort)')
+    .eq('status', 'active').order('created_at', {ascending:false}).limit(allLimit);
+  const box = $('#allres');
+  if (error){ box.innerHTML = msg('Fehler beim Laden: ' + nice(error)); return; }
+  box.innerHTML = (data||[]).length
+    ? `<div class="grid">${data.map(listingCard).join('')}</div>${data.length >= allLimit ? '<div class="actions" style="justify-content:center;margin-top:16px"><button class="btn sec" onclick="viewAll(true)">Mehr laden</button></div>' : ''}`
+    : `<div class="empty"><b>Noch keine Angebote.</b><br><a href="#/inserat">Erstelle das erste Inserat</a></div>`;
 }
 
 // ================= DETAIL =================
