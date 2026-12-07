@@ -142,6 +142,7 @@ async function loadSession(){
     const {data:p} = await sb.from('profiles').select('*').eq('id', S.user.id).single();
     S.profile = p;
     await loadMembers();
+    await processInvite();
     if (isCompany() && !S.members.length) await ensureCompany();
     const {count} = await sb.from('notifications').select('id', {count:'exact', head:true}).eq('user_id', S.user.id).eq('is_read', false);
     S.unread = count || 0;
@@ -168,7 +169,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu();
 
 function renderNav(){
   const h = location.hash || '#/';
-  const items = [['#/','🔍 Wohnungssuche'],['#/alle','🏠 Alle Wohnungen'],['#/inserat','➕ Inserat erstellen'],['#/nachrichten','💬 Nachrichten'],['#/merkliste','♡ Merkliste'],['#/konto', S.user ? '👤 Mein Konto' : '👤 Anmelden']];
+  const items = [['#/','🔍 Wohnungssuche'],['#/alle','🏠 Alle Wohnungen'],['#/inserat','➕ Inserat erstellen'],['#/nachrichten','💬 Nachrichten'],['#/merkliste','♡ Merkliste'],...(S.members.length ? [['#/firma','🏢 Firmenbereich']] : []),['#/konto', S.user ? '👤 Mein Konto' : '👤 Anmelden']];
   const isOn = href => href === '#/' ? (h === '#/' || h === '' || h.startsWith('#/wohnung')) : h.startsWith(href);
   $('#nav').innerHTML = `<div class="nh"><span>Wohnen Berlin</span><button aria-label="Menü schließen" onclick="closeMenu()">×</button></div>` +
     items.map(([href,t]) => {
@@ -188,6 +189,8 @@ async function route(){
   try {
     if (!p) return viewSearch();
     if (p === 'alle') return viewAll();
+    if (p === 'firma') return viewCompany();
+    if (p === 'einladung') return viewInvite(a);
     if (p === 'wohnung') return viewDetail(a);
     if (p === 'anmelden') return viewLogin(a);
     if (p === 'inserat') return viewCreate();
@@ -337,6 +340,7 @@ async function viewDetail(id){
   const swap = l.offer_type === 'swap' ? `<div class="panel"><h3>Gesucht im Tausch</h3><p>Bezirk: ${esc(l.swap_district||'–')} · Zimmer: ${esc(l.swap_rooms||'–')} · Fläche: ${l.swap_area_sqm ? esc(l.swap_area_sqm)+' m²' : '–'} · max. Warmmiete: ${eur(l.swap_max_warm_rent)}</p><p>${esc(l.swap_wishes||'')}</p><a class="btn sm sec" href="#/" onclick="F.offer='swap';F.q='${esc(l.swap_district||'')}'">Passende Tauschgesuche suchen</a></div>` : '';
   const legal = ['sublet','room_sublet'].includes(l.offer_type) ? `<div class="note">${LEGAL_SUBLET}</div>` : (['takeover','successor','swap'].includes(l.offer_type) ? `<div class="note">${LEGAL_TAKEOVER}</div>` : '');
   const compBox = comp ? `<div class="panel"><div class="tags"><span class="tag dark">Gewerblicher Anbieter</span><span class="tag ${comp.verification==='verified'?'ok':'gray'}">${VERIF[comp.verification]}</span></div>
+    ${logoUrl(comp.logo_path) ? `<img src="${esc(logoUrl(comp.logo_path))}" alt="" style="height:52px;max-width:140px;object-fit:contain;float:right;border-radius:8px">` : ''}
     <h3>${esc(comp.name)}</h3><p class="meta">${esc(COMPANY_TYPE[comp.company_type]||'')}${comp.contact_person ? ' · Ansprechpartner: ' + esc(comp.contact_person) : ''}</p></div>` : `<div class="tags"><span class="tag">Privatangebot</span></div>`;
   let contact;
   if (own) contact = '<div class="note">Das ist dein eigenes Inserat.</div>';
@@ -440,13 +444,13 @@ function viewLogin(kind){
 function viewCreate(){
   if (!S.user) return needLogin('Bitte melde dich an, um ein Inserat zu erstellen.');
   let companyId = null;
-  if (isCompany()){
+  if (isCompany() || S.members.length){
     const m = S.members.find(m => m.active && (m.role === 'admin' || m.can_listings));
     if (!m){ app.innerHTML = `<div class="panel"><h2>Kein Firmenprofil</h2><p>Dein Firmenprofil ist noch nicht angelegt oder du hast keine Berechtigung für Inserate.</p></div>`; return; }
     companyId = m.company_id;
   }
   app.innerHTML = `<h2>Inserat erstellen</h2><div class="panel">
-    <label>Angebotsart</label><select id="c_type">${Object.entries(OFFER).filter(([k]) => !isCompany() || k === 'rental').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+    <label>Angebotsart</label><select id="c_type">${Object.entries(OFFER).filter(([k]) => !companyId || k === 'rental').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
     <div id="c_legal"></div>
     <label>Titel</label><input id="c_title" maxlength="120" placeholder="z. B. Helle 2-Zimmer-Wohnung mit Balkon">
     <label>Beschreibung</label><textarea id="c_desc"></textarea>
@@ -528,8 +532,16 @@ async function viewMessages(){
     sb.from('messages').select('conversation_id').is('read_at', null).neq('sender_id', S.user.id)]);
   if (error){ app.innerHTML = msg(nice(error)); return; }
   const unread = {}; (unr||[]).forEach(m => unread[m.conversation_id] = (unread[m.conversation_id]||0) + 1);
-  app.innerHTML = `<h2>Nachrichten</h2><div class="panel">${(convs||[]).length ? convs.map(c => `
-    <div class="li" onclick="location.hash='#/nachrichten/${c.id}'"><div><b>${esc(c.listings?.title || 'Gelöschte Anzeige')}</b><br><span class="meta">${c.seeker_id === S.user.id ? 'Deine Anfrage' : 'Anfrage an dich'} · ${dt(c.last_message_at)}${c.closed ? ' · geschlossen' : ''}</span></div>
+  const mem = S.members.find(x => x.active);
+  const col = mem ? await colleagues(mem.company_id) : [];
+  const names = {}; col.forEach(p => names[p.user_id] = nm(p));
+  let list = convs || [];
+  if (MF.status) list = list.filter(c => c.status === MF.status);
+  if (MF.assign === 'me') list = list.filter(c => c.assigned_to === S.user.id);
+  if (MF.assign === 'none') list = list.filter(c => c.company_id && !c.assigned_to);
+  const filterBar = `<div class="row"><div><label>Status</label><select onchange="MF.status=this.value;viewMessages()"><option value="">Alle</option>${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${MF.status===k?'selected':''}>${v}</option>`).join('')}</select></div>${mem ? `<div><label>Zuständigkeit</label><select onchange="MF.assign=this.value;viewMessages()"><option value="">Alle</option><option value="me" ${MF.assign==='me'?'selected':''}>Mir zugewiesen</option><option value="none" ${MF.assign==='none'?'selected':''}>Nicht zugewiesen</option></select></div>` : ''}</div>`;
+  app.innerHTML = `<h2>Nachrichten</h2><div class="panel">${filterBar}</div><div class="panel">${list.length ? list.map(c => `
+    <div class="li" onclick="location.hash='#/nachrichten/${c.id}'"><div><b>${esc(c.listings?.title || 'Gelöschte Anzeige')}</b><br><span class="meta">${c.seeker_id === S.user.id ? 'Deine Anfrage' : (c.company_id ? 'Firmenanfrage' : 'Anfrage an dich')}${c.assigned_to ? ' · ' + esc(names[c.assigned_to] || 'Mitarbeiter') + (c.assigned_to === S.user.id ? ' (du)' : '') : ''} · ${dt(c.last_message_at)}${c.closed ? ' · geschlossen' : ''}</span></div>
     <div class="tags">${unread[c.id] ? `<span class="badge">${unread[c.id]} neu</span>` : ''}<span class="tag gray">${STATUS[c.status]}</span></div></div>`).join('') : '<div class="empty">Noch keine Unterhaltungen. Kontaktiere einen Vermieter über eine Wohnungsanzeige.</div>'}</div>`;
 }
 async function viewThread(id){
@@ -539,16 +551,19 @@ async function viewThread(id){
     sb.from('messages').select('*').eq('conversation_id', id).order('created_at')]);
   if (error || !c){ app.innerHTML = '<div class="panel">Unterhaltung nicht gefunden.</div>'; return; }
   const seeker = c.seeker_id === S.user.id;
+  const col = c.company_id ? await colleagues(c.company_id) : [];
+  const names = {}; col.forEach(p => names[p.user_id] = nm(p));
   await sb.from('messages').update({read_at:new Date().toISOString()}).eq('conversation_id', id).neq('sender_id', S.user.id).is('read_at', null);
   await sb.from('notifications').update({is_read:true}).eq('user_id', S.user.id).eq('link', '/nachrichten/' + id);
   const {data:hist} = await sb.from('inquiry_status_history').select('*').eq('conversation_id', id).order('created_at', {ascending:false}).limit(1);
   app.innerHTML = `<a href="#/nachrichten">← Alle Nachrichten</a>
   <div class="panel" style="margin-top:10px"><h2>${esc(c.listings?.title || 'Anzeige')}</h2>
     <div class="tags"><span class="tag">Status: ${STATUS[c.status]}</span>${c.closed ? '<span class="tag gray">Geschlossen</span>' : ''}</div>
-    ${hist?.[0] ? `<p class="meta">Zuletzt geändert: ${dt(hist[0].created_at)}${hist[0].note ? ' · ' + esc(hist[0].note) : ''}</p>` : ''}
+    ${hist?.[0] ? `<p class="meta">Zuletzt geändert: ${dt(hist[0].created_at)}${!seeker && names[hist[0].changed_by] ? ' · von ' + esc(names[hist[0].changed_by]) : ''}${hist[0].note ? ' · ' + esc(hist[0].note) : ''}</p>` : ''}
     ${!seeker ? `<div class="row"><div><label>Bearbeitungsstatus ändern</label><select id="stsel">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===c.status?'selected':''}>${v}</option>`).join('')}</select></div><div><label>Notiz (optional)</label><input id="stnote"></div></div>
+    ${c.company_id && col.length ? `<div class="row"><div><label>Zugewiesen an</label><select id="assel"><option value="">Niemand</option>${col.map(p => `<option value="${p.user_id}" ${p.user_id===c.assigned_to?'selected':''}>${esc(nm(p))}${p.user_id===S.user.id?' (du)':''}</option>`).join('')}</select></div></div>` : ''}
     <div class="actions"><button class="btn sm dark" id="stbtn">Status speichern</button><button class="btn sm sec" id="closebtn">${c.closed ? 'Wieder öffnen' : 'Unterhaltung schließen'}</button></div><div id="stmsg"></div>` : ''}
-    <div class="msgs" id="msgs">${(ms||[]).map(m => `<div class="m ${m.sender_id===S.user.id?'me':''}">${esc(m.body)}<small>${dt(m.created_at)}</small></div>`).join('')}</div>
+    <div class="msgs" id="msgs">${(ms||[]).map(m => `<div class="m ${m.sender_id===S.user.id?'me':''}">${esc(m.body)}<small>${m.sender_id !== c.seeker_id && names[m.sender_id] ? esc(names[m.sender_id]) + ' · ' : ''}${dt(m.created_at)}</small></div>`).join('')}</div>
     ${c.closed ? '<div class="note">Diese Unterhaltung ist geschlossen.</div>' : `<textarea id="mtext" placeholder="Antwort schreiben …"></textarea><div id="mmsg"></div><button class="btn" id="msend">Senden</button>`}
   </div>`;
   const box = $('#msgs'); box.scrollTop = box.scrollHeight;
@@ -563,6 +578,10 @@ async function viewThread(id){
       if (e) $('#stmsg').innerHTML = msg(nice(e)); else viewThread(id);
     };
     $('#closebtn').onclick = async () => { await sb.from('conversations').update({closed:!c.closed}).eq('id', id); viewThread(id); };
+    if ($('#assel')) $('#assel').onchange = async () => {
+      const {error:e} = await sb.from('conversations').update({assigned_to: $('#assel').value || null}).eq('id', id);
+      if (e) $('#stmsg').innerHTML = msg(nice(e)); else viewThread(id);
+    };
   }
 }
 
@@ -595,7 +614,7 @@ async function viewAccount(){
     <button class="btn sec sm" id="logout">Abmelden</button></div>`;
   for (const m of S.members){
     const c = m.company_profiles;
-    html += `<div class="panel"><h3>${esc(c.name)}</h3><div class="tags"><span class="tag ${c.verification==='verified'?'ok':'gray'}">${VERIF[c.verification]}</span><span class="tag">${esc(m.role === 'admin' ? 'Firmenadministrator' : 'Mitarbeiter')}</span>${c.inquiries_paused ? '<span class="tag warn">Anfragen pausiert</span>' : ''}</div>
+    html += `<div class="panel"><h3>${esc(c.name)} <a class="btn sm sec" href="#/firma">Firmenbereich</a></h3><div class="tags"><span class="tag ${c.verification==='verified'?'ok':'gray'}">${VERIF[c.verification]}</span><span class="tag">${esc(m.role === 'admin' ? 'Firmenadministrator' : 'Mitarbeiter')}</span>${c.inquiries_paused ? '<span class="tag warn">Anfragen pausiert</span>' : ''}</div>
       ${m.role === 'admin' ? `<div class="actions"><button class="btn sm ${c.inquiries_paused?'':'dark'}" onclick="toggleCompanyPause('${c.id}',${!c.inquiries_paused})">${c.inquiries_paused ? 'Anfragen wieder aktivieren' : 'Neue Anfragen pausieren'}</button></div>
       <label>Automatische Antwort bei pausierten Anfragen</label><input id="autoreply" value="${esc(c.auto_reply||'')}"><button class="btn sm sec" style="margin-top:8px" onclick="saveAutoReply('${c.id}')">Speichern</button>` : ''}</div>`;
   }
@@ -638,6 +657,163 @@ async function adminVerify(id, v){
   const {error} = await sb.from('company_profiles').update(patch).eq('id', id); if (error) alert(nice(error)); renderAdmin();
 }
 async function adminReport(id){ await sb.from('reports').update({status:'closed'}).eq('id', id); renderAdmin(); }
+
+// ================= FIRMENBEREICH =================
+const MF = {status:'', assign:''};
+const nm = p => [p.first_name, p.last_name].filter(Boolean).join(' ') || 'Mitarbeiter';
+async function colleagues(cid){ const {data} = await sb.rpc('company_colleagues', {p_company:cid}); return data || []; }
+async function processInvite(token){
+  try { token = token || localStorage.getItem('wb_invite'); } catch(e) {}
+  if (!token) return null;
+  const {error} = await sb.rpc('accept_invitation', {p_token:token});
+  try { localStorage.removeItem('wb_invite'); } catch(e) {}
+  if (!error) await loadMembers();
+  return error;
+}
+async function viewInvite(token){
+  if (!token){ location.hash = '#/'; return; }
+  if (!S.user){
+    try { localStorage.setItem('wb_invite', token); } catch(e) {}
+    app.innerHTML = `<div class="panel"><h2>Einladung ins Firmenteam</h2><p>Du wurdest als Mitarbeiter eingeladen. Registriere dich als <b>Privatkonto</b> oder melde dich an, und zwar mit genau der E-Mail-Adresse, an die die Einladung ging. Danach wird die Einladung automatisch angenommen.</p><a class="btn" href="#/anmelden/privat">Anmelden / Registrieren</a></div>`;
+    return;
+  }
+  const err = await processInvite(token);
+  app.innerHTML = err ? `<div class="panel"><h2>Einladung</h2>${msg(nice(err))}</div>`
+    : `<div class="panel"><h2>Willkommen im Team!</h2><p>Du bist jetzt Mitarbeiter des Firmenkontos.</p><a class="btn" href="#/firma">Zum Firmenbereich</a></div>`;
+  renderNav();
+}
+
+let CTAB = 'overview';
+function setCTab(t){ CTAB = t; viewCompany(); }
+async function viewCompany(){
+  if (!S.user) return needLogin('Bitte melde dich an.');
+  const m = S.members.find(x => x.active);
+  if (!m){ app.innerHTML = `<div class="panel"><h2>Firmenbereich</h2><p>Du gehörst noch zu keinem Firmenkonto. Registriere ein Firmenkonto oder lass dich von einem Firmenadministrator einladen.</p></div>`; return; }
+  const c = m.company_profiles, isAdm = m.role === 'admin', can = k => isAdm || m['can_' + k];
+  const tabs = [['overview','Übersicht']];
+  if (can('staff')) tabs.push(['staff','Mitarbeiter']);
+  if (can('company')) tabs.push(['profile','Firmenprofil']);
+  if (!tabs.find(t => t[0] === CTAB)) CTAB = 'overview';
+  app.innerHTML = `<h2>${esc(c.name)}</h2><div class="tabs">${tabs.map(([k,t]) => `<button class="${CTAB===k?'on':''}" onclick="setCTab('${k}')">${t}</button>`).join('')}</div><div id="ctab"><div class="empty">Lädt …</div></div>`;
+  try { await ({overview:cOverview, staff:cStaff, profile:cProfile}[CTAB])(m, can, isAdm); }
+  catch (e) { $('#ctab').innerHTML = msg(nice(e)); }
+}
+async function guardedUpdate(table, patch, match){
+  let q = sb.from(table).update(patch); for (const [k,v] of Object.entries(match)) q = q.eq(k, v);
+  const {data, error} = await q.select();
+  if (error) throw error;
+  if (!data || !data.length) throw new Error('Keine Berechtigung oder Eintrag nicht gefunden.');
+}
+
+async function cOverview(m, can){
+  const c = m.company_profiles, cid = c.id;
+  const [{data:ls}, {data:cs}, {data:unr}] = await Promise.all([
+    sb.from('listings').select('status').eq('company_id', cid),
+    sb.from('conversations').select('id,status,assigned_to,closed').eq('company_id', cid),
+    sb.from('messages').select('conversation_id').is('read_at', null).neq('sender_id', S.user.id)]);
+  const cnt = (a, f) => (a || []).filter(f).length;
+  const ids = new Set((cs || []).map(x => x.id));
+  const unrN = (unr || []).filter(u => ids.has(u.conversation_id)).length;
+  const tile = (n, t, href, js) => `<a href="${href}" onclick="${js || ''}" class="card" style="text-decoration:none;color:inherit;text-align:center"><div style="font-size:28px;font-weight:800;color:var(--navy)">${n}</div><div class="meta">${t}</div></a>`;
+  $('#ctab').innerHTML = `
+  <div class="panel"><div class="tags"><span class="tag ${c.verification==='verified'?'ok':'gray'}">${VERIF[c.verification]}</span><span class="tag">${esc(COMPANY_TYPE[c.company_type]||'')}</span>${c.inquiries_paused ? '<span class="tag warn">Anfragen pausiert</span>' : ''}</div>
+    ${c.verification !== 'verified' ? '<p class="meta">Die Verifizierung erfolgt durch den Betreiber nach einer Prüfung deiner Firma.</p>' : ''}</div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:14px">
+    ${tile(cnt(ls, l => l.status==='active'), 'Aktive Inserate', '#/konto')}
+    ${tile(cnt(ls, l => l.status==='pending'), 'In Prüfung', '#/konto')}
+    ${tile(cnt(cs, x => x.status==='new'), 'Neue Anfragen', '#/nachrichten', "MF.status='new';MF.assign=''")}
+    ${tile(cnt(cs, x => !x.assigned_to && !x.closed), 'Nicht zugewiesen', '#/nachrichten', "MF.status='';MF.assign='none'")}
+    ${tile(cnt(cs, x => x.assigned_to===S.user.id && !x.closed), 'Mir zugewiesen', '#/nachrichten', "MF.status='';MF.assign='me'")}
+    ${tile(unrN, 'Ungelesene Nachrichten', '#/nachrichten', "MF.status='';MF.assign=''")}
+  </div>
+  ${can('company') ? `<div class="panel"><h3>Neue Anfragen</h3>
+    <p class="meta">${c.inquiries_paused ? 'Neue Anfragen sind pausiert. Bestehende Unterhaltungen laufen weiter.' : 'Interessenten können dich derzeit neu anschreiben.'}</p>
+    <div class="actions"><button class="btn ${c.inquiries_paused ? '' : 'dark'}" onclick="cPause('${cid}',${!c.inquiries_paused})">${c.inquiries_paused ? 'Anfragen wieder aktivieren' : 'Neue Anfragen pausieren'}</button></div>
+    <label>Automatische Antwort bei pausierten Anfragen</label><input id="autoreply" value="${esc(c.auto_reply||'')}">
+    <button class="btn sm sec" style="margin-top:8px" onclick="cAutoReply('${cid}')">Speichern</button><div id="cmsg2"></div></div>` : ''}
+  <div class="actions">${can('listings') ? '<a class="btn" href="#/inserat">Inserat erstellen</a>' : ''}<a class="btn sec" href="#/nachrichten">Alle Anfragen</a></div>`;
+}
+async function cPause(cid, v){ try { await guardedUpdate('company_profiles', {inquiries_paused:v}, {id:cid}); await loadMembers(); viewCompany(); } catch(e){ alert(nice(e)); } }
+async function cAutoReply(cid){ try { await guardedUpdate('company_profiles', {auto_reply:$('#autoreply').value.trim()||null}, {id:cid}); $('#cmsg2').innerHTML = msg('Gespeichert.', 'ok'); await loadMembers(); } catch(e){ $('#cmsg2').innerHTML = msg(nice(e)); } }
+
+const PERMS = [['messages','Nachrichten'],['listings','Inserate'],['company','Firma'],['staff','Mitarbeiter']];
+const inviteLink = t => location.origin + location.pathname + '#/einladung/' + t;
+async function cStaff(m, can, isAdm){
+  const cid = m.company_id;
+  const [{data:staff, error}, {data:inv}] = await Promise.all([
+    sb.rpc('company_staff', {p_company:cid}),
+    sb.from('company_invitations').select('*').eq('company_id', cid).order('created_at', {ascending:false})]);
+  if (error) throw error;
+  const ST = {open:'Offen', accepted:'Angenommen', revoked:'Zurückgezogen'};
+  $('#ctab').innerHTML = `
+  <div class="panel"><h3>Mitarbeiter</h3>${(staff||[]).map(s => `
+    <div class="li" style="cursor:default;align-items:flex-start"><div><b>${esc(nm(s))}</b>${s.user_id===S.user.id ? ' (du)' : ''}<br>
+      <span class="meta">${esc(s.email)} · ${s.role==='admin' ? 'Firmenadministrator' : 'Mitarbeiter'} · ${s.active ? 'aktiv' : 'deaktiviert'}${s.last_active_at ? ' · zuletzt aktiv ' + dt(s.last_active_at) : ''}</span>
+      ${s.role==='admin' ? '<div class="meta">Alle Berechtigungen</div>' : `<div class="chk" style="margin-top:6px">${PERMS.map(([k,t]) => `<label><input type="checkbox" ${s['can_'+k]?'checked':''} ${isAdm?'':'disabled'} onchange="setPerm('${cid}','${s.user_id}','can_${k}',this.checked)"> ${t}</label>`).join('')}</div>`}</div>
+      ${isAdm && s.role!=='admin' ? `<button class="btn sm red" onclick="removeMember('${cid}','${s.user_id}')">Entfernen</button>` : ''}</div>`).join('') || '<div class="empty">Noch keine Mitarbeiter.</div>'}</div>
+  <div class="panel"><h3>Mitarbeiter einladen</h3>
+    <label>E-Mail-Adresse</label><input id="iemail" type="email" autocomplete="off">
+    <label>Berechtigungen</label><div class="chk">${PERMS.map(([k,t]) => `<label><input type="checkbox" id="ip_${k}" ${k==='messages'?'checked':''}> ${t}</label>`).join('')}</div>
+    <div id="imsg"></div><button class="btn" id="igo" style="margin-top:10px">Einladung erstellen</button>
+    <p class="meta">Es wird ein Einladungslink erstellt, den du per E-Mail oder Nachricht verschickst. Die Person registriert sich als Privatkonto oder meldet sich an, mit genau dieser E-Mail-Adresse.</p></div>
+  <div class="panel"><h3>Einladungen</h3>${(inv||[]).map(i => `
+    <div class="li" style="cursor:default"><div><b>${esc(i.email)}</b><br><span class="meta">${dt(i.created_at)}</span></div>
+      <div class="actions"><span class="tag ${i.status==='accepted'?'ok':(i.status==='open'?'gray':'warn')}">${ST[i.status]}</span>
+      ${i.status==='open' ? `<button class="btn sm sec" onclick="copyInvite('${i.token}')">Link kopieren</button><a class="btn sm sec" href="mailto:${esc(i.email)}?subject=${encodeURIComponent('Einladung zu Wohnen Berlin')}&body=${encodeURIComponent('Hallo, du wurdest zum Firmenteam bei Wohnen Berlin eingeladen. Hier kannst du die Einladung annehmen: ' + inviteLink(i.token))}">Per E-Mail senden</a>${can('staff') ? `<button class="btn sm red" onclick="revokeInvite('${i.id}')">Zurückziehen</button>` : ''}` : ''}</div></div>`).join('') || '<div class="empty">Keine Einladungen.</div>'}</div>`;
+  $('#igo').onclick = async () => {
+    const email = $('#iemail').value.trim().toLowerCase(), out = $('#imsg'); out.innerHTML = '';
+    if (!/^\S+@\S+\.\S+$/.test(email)){ out.innerHTML = msg('Bitte gib eine gültige E-Mail-Adresse ein.'); return; }
+    const row = {company_id:cid, email, invited_by:S.user.id, status:'open'};
+    PERMS.forEach(([k]) => row['can_' + k] = $('#ip_' + k).checked);
+    const {error:e} = await sb.from('company_invitations').insert(row);
+    if (e){ out.innerHTML = msg(nice(e)); return; }
+    cStaff(m, can, isAdm);
+  };
+}
+async function setPerm(cid, uid, col, v){ try { await guardedUpdate('company_members', {[col]:v}, {company_id:cid, user_id:uid}); } catch(e){ alert(nice(e)); viewCompany(); } }
+async function removeMember(cid, uid){
+  if (!confirm('Diesen Mitarbeiter wirklich entfernen?')) return;
+  const {error} = await sb.from('company_members').delete().eq('company_id', cid).eq('user_id', uid);
+  if (error) alert(nice(error));
+  viewCompany();
+}
+async function revokeInvite(id){ try { await guardedUpdate('company_invitations', {status:'revoked'}, {id}); } catch(e){ alert(nice(e)); } viewCompany(); }
+async function copyInvite(token){
+  const link = inviteLink(token);
+  try { await navigator.clipboard.writeText(link); alert('Link kopiert.'); } catch(e) { prompt('Link kopieren:', link); }
+}
+
+async function cProfile(m){
+  const c = m.company_profiles;
+  const logo = logoUrl(c.logo_path);
+  $('#ctab').innerHTML = `<div class="panel"><h3>Firmenprofil</h3>
+    ${logo ? `<img src="${esc(logo)}" alt="Logo" style="height:70px;max-width:200px;object-fit:contain;border-radius:8px;margin-bottom:6px">` : '<p class="meta">Noch kein Logo hochgeladen.</p>'}
+    <label>Firmenlogo (Bild)</label><input type="file" id="p_logo" accept="image/*">
+    <label>Firmenname</label><input id="p_name" value="${esc(c.name)}">
+    <label>Ansprechpartner</label><input id="p_contact" value="${esc(c.contact_person||'')}">
+    <label>Telefon</label><input id="p_phone" type="tel" value="${esc(c.phone||'')}">
+    <label>Firmenadresse</label><input id="p_addr" value="${esc(c.address||'')}">
+    <label>Unternehmensart</label><select id="p_type">${Object.entries(COMPANY_TYPE).map(([k,v]) => `<option value="${k}" ${k===c.company_type?'selected':''}>${v}</option>`).join('')}</select>
+    <p class="meta">Status: <b>${VERIF[c.verification]}</b> (wird nur vom Betreiber gesetzt)</p>
+    <div id="pmsg"></div><button class="btn" id="pgo">Speichern</button></div>`;
+  $('#pgo').onclick = async () => {
+    const out = $('#pmsg'); out.innerHTML = ''; const btn = $('#pgo'); btn.disabled = true;
+    try {
+      const name = $('#p_name').value.trim(); if (!name) throw new Error('Bitte gib einen Firmennamen an.');
+      const patch = {name, contact_person:$('#p_contact').value.trim()||null, phone:$('#p_phone').value.trim()||null, address:$('#p_addr').value.trim()||null, company_type:$('#p_type').value};
+      const f = $('#p_logo').files[0];
+      if (f){
+        const ext = (f.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const path = `${S.user.id}/logo-${Date.now()}.${ext}`;
+        const up = await sb.storage.from('company-logos').upload(path, f, {contentType:f.type});
+        if (up.error) throw up.error;
+        patch.logo_path = path;
+      }
+      await guardedUpdate('company_profiles', patch, {id:c.id});
+      await loadMembers(); viewCompany();
+    } catch(e) { out.innerHTML = msg(nice(e)); btn.disabled = false; }
+  };
+}
 
 // ================= RECHTLICHES (Platzhalter) =================
 function viewLegal(p){
