@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2545">
+<title>Wohnen Berlin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#0b2545;--navy2:#13315c;--teal:#14b8a6;--teal-d:#0f8f82;--bg:#f4f7fa;--line:#dbe3ec;--txt:#16253b;--mute:#5d6b7e;--red:#c0392b;--ok:#1e8e5a}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);line-height:1.5;padding-bottom:76px}
+a{color:var(--teal-d)}
+header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:20}
+.bar{max-width:1100px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-weight:800;font-size:20px;color:#fff;text-decoration:none;letter-spacing:.2px}
+.brand span{color:var(--teal)}
+nav{display:flex;gap:4px}
+nav a{color:#cfe0f2;text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px;position:relative}
+nav a.on,nav a:hover{background:var(--navy2);color:#fff}
+.badge{background:var(--teal);color:#042;border-radius:20px;font-size:11px;font-weight:700;padding:1px 6px;margin-left:4px}
+@media(max-width:760px){
+ nav{position:fixed;left:0;right:0;bottom:0;background:var(--navy);padding:6px 4px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;z-index:30;border-top:1px solid var(--navy2)}
+ nav a{font-size:11px;padding:6px 4px;text-align:center;flex:1}
+}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.hero{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:16px;padding:28px 20px;margin-bottom:16px}
+.hero h1{margin:0 0 6px;font-size:28px}
+.hero p{margin:0 0 16px;color:#cfe0f2}
+.card,.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.panel{margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.lcard{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;text-decoration:none;color:inherit}
+.lcard:hover{box-shadow:0 6px 18px rgba(11,37,69,.12)}
+.lcard .img{height:170px;background:#dfe8f1 center/cover;position:relative}
+.lcard .body{padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.lcard h3{margin:0;font-size:16px}
+.price{font-weight:800;font-size:18px;color:var(--navy)}
+.meta{color:var(--mute);font-size:14px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:11px;font-weight:700;letter-spacing:.4px;padding:3px 8px;border-radius:6px;background:#e6f7f5;color:var(--teal-d);text-transform:uppercase}
+.tag.dark{background:var(--navy);color:#fff}
+.tag.warn{background:#fdecea;color:var(--red)}
+.tag.ok{background:#e4f6ec;color:var(--ok)}
+.tag.gray{background:#eef1f5;color:var(--mute)}
+.fav{position:absolute;right:10px;top:10px;background:#fff;border:0;border-radius:50%;width:36px;height:36px;font-size:18px;cursor:pointer}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px;color:var(--navy)}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--txt)}
+textarea{min-height:100px}
+input[type=checkbox]{width:auto}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.chk{display:flex;gap:6px;flex-wrap:wrap}
+.chk label{display:flex;align-items:center;gap:6px;font-weight:500;margin:0;background:#f4f7fa;padding:6px 10px;border-radius:8px}
+button.btn,a.btn{display:inline-block;background:var(--teal);color:#fff;border:0;border-radius:10px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none;text-align:center}
+.btn:hover{background:var(--teal-d)}
+.btn.sec{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.btn.dark{background:var(--navy)}
+.btn.red{background:var(--red)}
+.btn.sm{padding:6px 12px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.err{background:#fdecea;color:var(--red);padding:10px 12px;border-radius:10px;margin:10px 0}
+.okmsg{background:#e4f6ec;color:var(--ok);padding:10px 12px;border-radius:10px;margin:10px 0}
+.note{background:#fff8e1;border:1px solid #f1dca0;padding:10px 12px;border-radius:10px;font-size:14px;margin:10px 0}
+.choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.choice .c{border-radius:16px;padding:22px;cursor:pointer;text-decoration:none;color:inherit;display:block}
+.choice .priv{background:#fff;border:2px solid var(--line)}
+.choice .firm{background:var(--navy);color:#fff}
+.gallery{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory}
+.gallery img{height:260px;border-radius:12px;scroll-snap-align:start;flex:0 0 auto;max-width:92%;object-fit:cover}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0}
+.facts div{background:#f4f7fa;border-radius:10px;padding:10px}
+.facts b{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.msgs{display:flex;flex-direction:column;gap:8px;margin:12px 0;max-height:50vh;overflow:auto}
+.m{max-width:80%;padding:8px 12px;border-radius:12px;background:#eef1f5;align-self:flex-start;white-space:pre-wrap;word-break:break-word}
+.m.me{background:var(--navy);color:#fff;align-self:flex-end}
+.m small{display:block;opacity:.7;font-size:11px;margin-top:2px}
+.li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.li:last-child{border:0}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;padding:10px;border:1px solid var(--line);background:#fff;border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
+.tabs button.on{background:var(--navy);color:#fff}
+footer{text-align:center;color:var(--mute);font-size:13px;padding:20px 16px}
+h2{margin:6px 0 12px;color:var(--navy)}
+.empty{text-align:center;color:var(--mute);padding:30px 10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <a class="brand" href="#/">Wohnen <span>Berlin</span></a>
+  <nav id="nav"></nav>
+</div></header>
+<main id="app"><div class="empty">Lädt …</div></main>
+<footer>© Wohnen Berlin · <a href="#/impressum">Impressum</a> · <a href="#/datenschutz">Datenschutz</a> · <a href="#/nutzung">Nutzungsbedingungen</a> · <a href="#/kontakt">Kontakt</a></footer>
+
+<script>
+// ================= KONFIGURATION =================
+const SUPABASE_URL = "https://sgzkmaafkolnoxwakspr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_lcaXDh6RFYHW3XYpXqMngw_gRaGEq7D"; // öffentlicher Schlüssel, darf im Browser stehen
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ================= HILFSMITTEL =================
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur = n => n == null || n === '' ? '–' : Number(n).toLocaleString('de-DE', {style:'currency', currency:'EUR', maximumFractionDigits:0});
+const dt = s => s ? new Date(s).toLocaleString('de-DE', {dateStyle:'short', timeStyle:'short'}) : '';
+const dd = s => s ? new Date(s).toLocaleDateString('de-DE') : '–';
+const num = v => v === '' || v == null ? null : Number(String(v).replace(',', '.'));
+
+const OFFER = {rental:'Mietwohnung', sublet:'Untermiete', room_sublet:'Zimmer zur Untermiete', successor:'Nachmieter gesucht', swap:'Wohnungstausch', takeover:'Gewünschte Vertragsübernahme'};
+const OFFER_TAG = {rental:'Mietwohnung', sublet:'Untermiete', room_sublet:'Zimmer zur Untermiete', successor:'Nachmieter gesucht', swap:'Wohnungstausch', takeover:'Vertragsübernahme'};
+const COMPANY_TYPE = {makler:'Immobilienmakler', wohnungsunternehmen:'Wohnungsunternehmen', hausverwaltung:'Hausverwaltung', gewerblich:'Gewerblicher Vermieter'};
+const VERIF = {unverified:'Nicht verifiziert', pending:'Prüfung ausstehend', verified:'Verifiziert'};
+const STATUS = {new:'Neu eingegangen', in_progress:'Wird bearbeitet', question:'Rückfrage erforderlich', viewing:'Besichtigung möglich', accepted:'Zusage', declined:'Absage', done:'Abgeschlossen'};
+const LSTATUS = {pending:'Prüfung ausstehend', active:'Aktiv', inactive:'Deaktiviert', rejected:'Abgelehnt', blocked:'Gesperrt'};
+const DISTRICTS = ['Charlottenburg-Wilmersdorf','Friedrichshain-Kreuzberg','Lichtenberg','Marzahn-Hellersdorf','Mitte','Neukölln','Pankow','Reinickendorf','Spandau','Steglitz-Zehlendorf','Tempelhof-Schöneberg','Treptow-Köpenick'];
+const LEGAL_SUBLET = 'Hinweis: Eine Untervermietung ist grundsätzlich nur mit Erlaubnis des Hauptvermieters zulässig. Bitte kläre dies vor Vertragsschluss.';
+const LEGAL_TAKEOVER = 'Wichtiger Hinweis: Eine Vertragsübernahme oder ein Mieterwechsel ist nur mit Zustimmung des Vermieters möglich. Wohnen Berlin kann diese Zustimmung nicht garantieren.';
+
+const S = {user:null, profile:null, members:[], unread:0};
+const isCompany = () => S.profile?.account_type === 'company';
+const imgUrl = p => sb.storage.from('listing-images').getPublicUrl(p).data.publicUrl;
+const logoUrl = p => p ? sb.storage.from('company-logos').getPublicUrl(p).data.publicUrl : null;
+const msg = (t, k='err') => `<div class="${k === 'ok' ? 'okmsg' : 'err'}">${esc(t)}</div>`;
+const nice = e => (e?.message || String(e));
+
+// ================= SITZUNG =================
+async function loadSession(){
+  const {data:{session}} = await sb.auth.getSession();
+  S.user = session?.user || null; S.profile = null; S.members = []; S.unread = 0;
+  if (S.user){
+    const {data:p} = await sb.from('profiles').select('*').eq('id', S.user.id).single();
+    S.profile = p;
+    await loadMembers();
+    if (isCompany() && !S.members.length) await ensureCompany();
+    const {count} = await sb.from('notifications').select('id', {count:'exact', head:true}).eq('user_id', S.user.id).eq('is_read', false);
+    S.unread = count || 0;
+  }
+  renderNav();
+}
+async function loadMembers(){
+  const {data} = await sb.from('company_members').select('*, company_profiles(*)').eq('user_id', S.user.id);
+  S.members = data || [];
+}
+async function ensureCompany(){
+  const m = S.user.user_metadata || {};
+  if (!m.company_name) return;
+  const {error} = await sb.rpc('create_company', {p_name:m.company_name, p_contact:m.contact_person||null, p_phone:m.phone||null, p_address:m.company_address||null, p_type:m.company_type||'gewerblich'});
+  if (!error) await loadMembers();
+}
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') loadSession().then(route); });
+
+function renderNav(){
+  const h = location.hash || '#/';
+  const items = [['#/','Wohnungssuche'],['#/inserat','Inserat erstellen'],['#/nachrichten','Nachrichten'],['#/merkliste','Merkliste'],['#/konto', S.user ? 'Mein Konto' : 'Anmelden']];
+  $('#nav').innerHTML = items.map(([href,t]) => {
+    const on = href === '#/' ? (h === '#/' || h.startsWith('#/wohnung')) : h.startsWith(href);
+    const b = href === '#/nachrichten' && S.unread ? `<span class="badge">${S.unread}</span>` : '';
+    return `<a href="${href}" class="${on ? 'on' : ''}">${t}${b}</a>`;
+  }).join('');
+}
+
+// ================= ROUTER =================
+async function route(){
+  renderNav();
+  const parts = (location.hash || '#/').replace(/^#\/?/, '').split('/');
+  const [p, a] = parts;
+  window.scrollTo(0, 0);
+  try {
+    if (!p) return viewSearch();
+    if (p === 'wohnung') return viewDetail(a);
+    if (p === 'anmelden') return viewLogin(a);
+    if (p === 'inserat') return viewCreate();
+    if (p === 'nachrichten') return a ? viewThread(a) : viewMessages();
+    if (p === 'merkliste') return viewFavs();
+    if (p === 'konto') return viewAccount();
+    if (['impressum','datenschutz','nutzung','kontakt'].includes(p)) return viewLegal(p);
+    viewSearch();
+  } catch (e) { app.innerHTML = msg('Fehler: ' + nice(e)); }
+}
+window.addEventListener('hashchange', route);
+
+function needLogin(text){
+  app.innerHTML = `<div class="panel"><h2>Anmeldung erforderlich</h2><p>${esc(text)}</p><a class="btn" href="#/anmelden">Jetzt anmelden</a></div>`;
+}
+
+// ================= WOHNUNGSSUCHE =================
+const F = {q:'', provider:'', offer:'', maxCold:'', maxWarm:'', rooms:'', area:'', movein:'', furnished:'', balcony:false, kitchen:false, elevator:false, pets:false, wbs:'', sort:'new'};
+let favIds = new Set();
+
+async function loadFavs(){
+  favIds = new Set();
+  if (!S.user) return;
+  const {data} = await sb.from('favorites').select('listing_id').eq('user_id', S.user.id);
+  (data||[]).forEach(f => favIds.add(f.listing_id));
+}
+
+function listingCard(l){
+  const imgs = (l.listing_images||[]).sort((a,b)=>a.sort-b.sort);
+  const bg = imgs[0] ? `style="background-image:url('${esc(imgUrl(imgs[0].path))}')"` : '';
+  const comp = l.company_profiles;
+  const tags = `<span class="tag ${comp ? 'dark' : ''}">${comp ? 'Gewerblicher Anbieter' : 'Privatangebot'}</span><span class="tag">${esc(OFFER_TAG[l.offer_type])}</span>`;
+  return `<a class="lcard" href="#/wohnung/${l.id}">
+    <div class="img" ${bg}><button class="fav" onclick="event.preventDefault();event.stopPropagation();toggleFav('${l.id}',this)">${favIds.has(l.id) ? '♥' : '♡'}</button></div>
+    <div class="body"><div class="tags">${tags}</div><h3>${esc(l.title)}</h3>
+    <div class="price">${eur(l.warm_rent ?? l.cold_rent)} <span class="meta">warm</span></div>
+    <div class="meta">${esc(l.district)} · ${l.area_sqm ? Number(l.area_sqm)+' m²' : '– m²'} · ${l.rooms ? Number(l.rooms)+' Zi.' : '– Zi.'}</div></div></a>`;
+}
+
+async function toggleFav(id, btn){
+  if (!S.user){ location.hash = '#/anmelden'; return; }
+  if (favIds.has(id)){ await sb.from('favorites').delete().eq('user_id', S.user.id).eq('listing_id', id); favIds.delete(id); if (btn) btn.textContent = '♡'; }
+  else { const {error} = await sb.from('favorites').insert({user_id:S.user.id, listing_id:id}); if (!error){ favIds.add(id); if (btn) btn.textContent = '♥'; } }
+  if (btn && btn.dataset.refresh) viewDetail(id);
+}
+
+function viewSearch(){
+  app.innerHTML = `
+  <div class="hero"><h1>Finde deine Wohnung in Berlin</h1><p>Mietwohnungen, Untermiete, Nachmieter und Wohnungstausch an einem Ort.</p>
+    <input id="fq" placeholder="Bezirk, Ort, Postleitzahl oder Straße" value="${esc(F.q)}"></div>
+  <div class="panel">
+    <div class="row">
+      <div><label>Anbieter</label><select id="fprov"><option value="">Alle</option><option value="private">Private Anbieter</option><option value="company">Alle gewerblichen</option>${Object.entries(COMPANY_TYPE).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
+      <div><label>Angebotsart</label><select id="foffer"><option value="">Alle</option>${Object.entries(OFFER).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
+      <div><label>Max. Kaltmiete (€)</label><input id="fcold" inputmode="numeric" value="${esc(F.maxCold)}"></div>
+      <div><label>Max. Warmmiete (€)</label><input id="fwarm" inputmode="numeric" value="${esc(F.maxWarm)}"></div>
+      <div><label>Zimmer ab</label><input id="frooms" inputmode="decimal" value="${esc(F.rooms)}"></div>
+      <div><label>Fläche ab (m²)</label><input id="farea" inputmode="numeric" value="${esc(F.area)}"></div>
+      <div><label>Einzug bis</label><input id="fmove" type="date" value="${esc(F.movein)}"></div>
+      <div><label>Möbliert</label><select id="ffurn"><option value="">Egal</option><option value="ja">Möbliert</option><option value="nein">Unmöbliert</option></select></div>
+      <div><label>WBS</label><select id="fwbs"><option value="">Egal</option><option value="ja">WBS erforderlich</option><option value="nein">Kein WBS nötig</option></select></div>
+      <div><label>Sortierung</label><select id="fsort"><option value="new">Neueste Angebote</option><option value="cheap">Günstigste Wohnungen</option><option value="warm">Niedrigste Warmmiete</option><option value="big">Größte Wohnungen</option></select></div>
+    </div>
+    <label>Ausstattung</label>
+    <div class="chk">
+      <label><input type="checkbox" id="fbal" ${F.balcony?'checked':''}> Balkon</label>
+      <label><input type="checkbox" id="fkit" ${F.kitchen?'checked':''}> Einbauküche</label>
+      <label><input type="checkbox" id="flift" ${F.elevator?'checked':''}> Aufzug</label>
+      <label><input type="checkbox" id="fpets" ${F.pets?'checked':''}> Haustiere erlaubt</label>
+    </div>
+    <div class="actions"><button class="btn" id="fgo">Suchen</button><button class="btn sec" id="freset">Zurücksetzen</button></div>
+  </div>
+  <div id="results"><div class="empty">Lädt …</div></div>`;
+  $('#fprov').value = F.provider; $('#foffer').value = F.offer; $('#ffurn').value = F.furnished; $('#fwbs').value = F.wbs; $('#fsort').value = F.sort;
+  $('#fgo').onclick = () => { readFilters(); runSearch(); };
+  $('#freset').onclick = () => { Object.assign(F, {q:'',provider:'',offer:'',maxCold:'',maxWarm:'',rooms:'',area:'',movein:'',furnished:'',balcony:false,kitchen:false,elevator:false,pets:false,wbs:'',sort:'new'}); viewSearch(); };
+  $('#fq').addEventListener('keydown', e => { if (e.key === 'Enter'){ readFilters(); runSearch(); } });
+  runSearch();
+}
+function readFilters(){
+  F.q = $('#fq').value.trim(); F.provider = $('#fprov').value; F.offer = $('#foffer').value;
+  F.maxCold = $('#fcold').value; F.maxWarm = $('#fwarm').value; F.rooms = $('#frooms').value; F.area = $('#farea').value;
+  F.movein = $('#fmove').value; F.furnished = $('#ffurn').value; F.wbs = $('#fwbs').value; F.sort = $('#fsort').value;
+  F.balcony = $('#fbal').checked; F.kitchen = $('#fkit').checked; F.elevator = $('#flift').checked; F.pets = $('#fpets').checked;
+}
+async function runSearch(){
+  const box = $('#results'); box.innerHTML = '<div class="empty">Suche läuft …</div>';
+  await loadFavs();
+  let q = sb.from('listings').select('*, company_profiles(name,company_type,verification,logo_path), listing_images(path,sort)').eq('status','active').limit(120);
+  if (F.q){ const t = F.q.replace(/[,()%*]/g,' ').trim(); if (t) q = q.or(`district.ilike.%${t}%,zip.ilike.%${t}%,street.ilike.%${t}%,city.ilike.%${t}%,title.ilike.%${t}%`); }
+  if (F.provider === 'private') q = q.is('company_id', null);
+  else if (F.provider) q = q.not('company_id', 'is', null);
+  if (F.offer) q = q.eq('offer_type', F.offer);
+  if (num(F.maxCold) != null) q = q.lte('cold_rent', num(F.maxCold));
+  if (num(F.maxWarm) != null) q = q.lte('warm_rent', num(F.maxWarm));
+  if (num(F.rooms) != null) q = q.gte('rooms', num(F.rooms));
+  if (num(F.area) != null) q = q.gte('area_sqm', num(F.area));
+  if (F.movein) q = q.lte('move_in', F.movein);
+  if (F.furnished) q = q.eq('furnished', F.furnished === 'ja');
+  if (F.wbs) q = q.eq('wbs_required', F.wbs === 'ja');
+  if (F.balcony) q = q.eq('balcony', true);
+  if (F.kitchen) q = q.eq('kitchen', true);
+  if (F.elevator) q = q.eq('elevator', true);
+  if (F.pets) q = q.eq('pets_allowed', true);
+  const sorts = {new:['created_at',false], cheap:['cold_rent',true], warm:['warm_rent',true], big:['area_sqm',false]};
+  const [col, asc] = sorts[F.sort]; q = q.order(col, {ascending:asc, nullsFirst:false});
+  const {data, error} = await q;
+  if (error){ box.innerHTML = msg('Fehler beim Laden: ' + nice(error)); return; }
+  let list = data || [];
+  if (COMPANY_TYPE[F.provider]) list = list.filter(l => l.company_profiles?.company_type === F.provider);
+  box.innerHTML = list.length
+    ? `<p class="meta">${list.length} Angebot${list.length===1?'':'e'} gefunden</p><div class="grid">${list.map(listingCard).join('')}</div>`
+    : `<div class="empty"><b>Noch keine passenden Angebote.</b><br>Ändere die Filter oder <a href="#/inserat">erstelle selbst ein Inserat</a>.</div>`;
+}
+
+// ================= DETAIL =================
+async function viewDetail(id){
+  app.innerHTML = '<div class="empty">Lädt …</div>';
+  const {data:l, error} = await sb.from('listings').select('*, company_profiles(*), listing_images(path,sort)').eq('id', id).maybeSingle();
+  if (error || !l){ app.innerHTML = `<div class="panel"><h2>Anzeige nicht verfügbar</h2><p>Diese Anzeige existiert nicht mehr oder ist deaktiviert.</p><a class="btn" href="#/">Zur Wohnungssuche</a></div>`; return; }
+  await loadFavs();
+  const comp = l.company_profiles;
+  const imgs = (l.listing_images||[]).sort((a,b)=>a.sort-b.sort);
+  const paused = l.inquiries_paused || comp?.inquiries_paused;
+  const own = S.user && (l.owner_id === S.user.id);
+  const yn = v => v == null ? '–' : (v ? 'Ja' : 'Nein');
+  const facts = [['Kaltmiete', eur(l.cold_rent)],['Nebenkosten', eur(l.extra_costs)],['Warmmiete', eur(l.warm_rent)],['Zimmer', l.rooms ?? '–'],['Fläche', l.area_sqm ? Number(l.area_sqm)+' m²' : '–'],['Einzug', dd(l.move_in)],
+    ...(l.rent_end ? [['Mietende', dd(l.rent_end)]] : []), ...(l.deposit ? [['Kaution', eur(l.deposit)]] : []),
+    ['Möbliert', yn(l.furnished)],['Balkon', yn(l.balcony)],['Einbauküche', yn(l.kitchen)],['Aufzug', yn(l.elevator)],['Haustiere', yn(l.pets_allowed)],['WBS nötig', yn(l.wbs_required)]];
+  const energy = l.energy_certificate ? `<p class="meta"><b>Energieausweis:</b> ${esc(l.energy_certificate)}${l.energy_class ? ', Klasse ' + esc(l.energy_class) : ''}${l.energy_value ? ', ' + esc(l.energy_value) + ' kWh/(m²·a)' : ''}${l.energy_carrier ? ', ' + esc(l.energy_carrier) : ''}</p>` : '';
+  const swap = l.offer_type === 'swap' ? `<div class="panel"><h3>Gesucht im Tausch</h3><p>Bezirk: ${esc(l.swap_district||'–')} · Zimmer: ${esc(l.swap_rooms||'–')} · Fläche: ${l.swap_area_sqm ? esc(l.swap_area_sqm)+' m²' : '–'} · max. Warmmiete: ${eur(l.swap_max_warm_rent)}</p><p>${esc(l.swap_wishes||'')}</p><a class="btn sm sec" href="#/" onclick="F.offer='swap';F.q='${esc(l.swap_district||'')}'">Passende Tauschgesuche suchen</a></div>` : '';
+  const legal = ['sublet','room_sublet'].includes(l.offer_type) ? `<div class="note">${LEGAL_SUBLET}</div>` : (['takeover','successor','swap'].includes(l.offer_type) ? `<div class="note">${LEGAL_TAKEOVER}</div>` : '');
+  const compBox = comp ? `<div class="panel"><div class="tags"><span class="tag dark">Gewerblicher Anbieter</span><span class="tag ${comp.verification==='verified'?'ok':'gray'}">${VERIF[comp.verification]}</span></div>
+    <h3>${esc(comp.name)}</h3><p class="meta">${esc(COMPANY_TYPE[comp.company_type]||'')}${comp.contact_person ? ' · Ansprechpartner: ' + esc(comp.contact_person) : ''}</p></div>` : `<div class="tags"><span class="tag">Privatangebot</span></div>`;
+  let contact;
+  if (own) contact = '<div class="note">Das ist dein eigenes Inserat.</div>';
+  else if (paused) contact = `<div class="note"><b>Anfragen derzeit pausiert.</b> Für diese Wohnung werden momentan keine neuen Anfragen angenommen.${comp?.auto_reply ? '<br>' + esc(comp.auto_reply) : ''}</div><button class="btn" disabled>Anfragen pausiert</button>`;
+  else if (!S.user) contact = `<a class="btn" href="#/anmelden">Anmelden, um den Vermieter zu kontaktieren</a>`;
+  else contact = `<h3>Vermieter kontaktieren</h3><textarea id="ctext" placeholder="Deine Nachricht an den Anbieter …">Guten Tag, ich interessiere mich für Ihre Wohnung „${esc(l.title)}“. Ist sie noch verfügbar?</textarea><div id="cmsg"></div><button class="btn" id="cbtn">Vermieter kontaktieren</button>`;
+  app.innerHTML = `<a href="#/">← Zurück zur Suche</a>
+  <div class="panel" style="margin-top:10px">
+    ${imgs.length ? `<div class="gallery">${imgs.map(i=>`<img src="${esc(imgUrl(i.path))}" alt="">`).join('')}</div>` : ''}
+    <div class="tags" style="margin-top:12px"><span class="tag ${comp?'dark':''}">${comp?'Gewerblicher Anbieter':'Privatangebot'}</span><span class="tag">${esc(OFFER[l.offer_type])}</span></div>
+    <h2 style="margin-top:8px">${esc(l.title)}</h2>
+    <p class="meta">${esc([l.street, l.zip, l.district, l.city].filter(Boolean).join(', '))}</p>
+    <div class="facts">${facts.map(([k,v])=>`<div><b>${k}</b>${esc(v)}</div>`).join('')}</div>
+    ${energy}
+    <h3>Beschreibung</h3><p style="white-space:pre-wrap">${esc(l.description||'Keine Beschreibung.')}</p>
+    ${l.special_terms ? `<p><b>Besondere Bedingungen:</b> ${esc(l.special_terms)}</p>` : ''}
+    ${legal}
+    <div class="actions"><button class="btn sec sm" data-refresh="1" onclick="toggleFav('${l.id}',this)">${favIds.has(l.id) ? '♥ Gemerkt' : '♡ Merken'}</button><button class="btn sec sm" onclick="reportListing('${l.id}')">Anzeige melden</button></div>
+  </div>
+  ${swap}${compBox}<div class="panel">${contact}</div>`;
+  const cb = $('#cbtn');
+  if (cb) cb.onclick = async () => {
+    cb.disabled = true; $('#cmsg').innerHTML = '';
+    const {data:cid, error:e} = await sb.rpc('start_conversation', {p_listing:l.id, p_text:$('#ctext').value.trim()});
+    if (e){ $('#cmsg').innerHTML = msg(nice(e)); cb.disabled = false; return; }
+    location.hash = '#/nachrichten/' + cid;
+  };
+}
+async function reportListing(id){
+  if (!S.user){ location.hash = '#/anmelden'; return; }
+  const reason = prompt('Warum möchtest du diese Anzeige melden? (z. B. Betrug, falsche Angaben)');
+  if (!reason) return;
+  const {error} = await sb.from('reports').insert({listing_id:id, reporter_id:S.user.id, reason});
+  alert(error ? 'Meldung fehlgeschlagen: ' + nice(error) : 'Danke, deine Meldung wurde an uns übermittelt.');
+}
+
+// ================= ANMELDUNG =================
+function viewLogin(kind){
+  if (S.user){ location.hash = '#/konto'; return; }
+  if (!kind){
+    app.innerHTML = `<h2>Wie möchtest du dich anmelden?</h2><div class="choice">
+      <a class="c priv" href="#/anmelden/privat"><h3>👤 Privatkonto</h3><p>Für Wohnungssuchende, private Vermieter, Untermiete, Nachmieter, Wohnungstausch und Vertragsübernahme.</p><span class="btn">Weiter als Privatperson</span></a>
+      <a class="c firm" href="#/anmelden/firma"><h3>🏢 Firmenkonto</h3><p>Für Immobilienmakler, Wohnungsunternehmen, Hausverwaltungen und gewerbliche Vermieter.</p><span class="btn">Weiter als Firma</span></a></div>`;
+    return;
+  }
+  const firm = kind === 'firma';
+  let mode = 'login';
+  const draw = () => {
+    app.innerHTML = `<a href="#/anmelden">← Andere Kontoart wählen</a>
+    <div class="panel" style="margin-top:10px;${firm ? 'background:var(--navy);color:#fff;border-color:var(--navy)' : ''}">
+      <h2 style="${firm ? 'color:#fff' : ''}">${firm ? '🏢 Firmenkonto' : '👤 Privatkonto'}</h2>
+      <div class="tabs"><button class="${mode==='login'?'on':''}" id="tl">Anmelden</button><button class="${mode==='reg'?'on':''}" id="tr">Registrieren</button></div>
+      <div id="amsg"></div>
+      ${mode === 'reg' ? (firm ? `
+        <label style="${firm?'color:#cfe0f2':''}">Firmenname</label><input id="rname">
+        <label style="color:#cfe0f2">Ansprechpartner</label><input id="rcontact">
+        <label style="color:#cfe0f2">Unternehmensart</label><select id="rtype">${Object.entries(COMPANY_TYPE).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+        <label style="color:#cfe0f2">Firmenadresse</label><input id="raddr">
+        <label style="color:#cfe0f2">Telefonnummer</label><input id="rphone" type="tel">` : `
+        <div class="row"><div><label>Vorname</label><input id="rfn"></div><div><label>Nachname</label><input id="rln"></div></div>
+        <label>Telefonnummer (optional)</label><input id="rphone" type="tel">`) : ''}
+      <label style="${firm?'color:#cfe0f2':''}">E-Mail-Adresse</label><input id="aemail" type="email" autocomplete="email">
+      <label style="${firm?'color:#cfe0f2':''}">Passwort ${mode==='reg'?'(mind. 8 Zeichen)':''}</label><input id="apw" type="password" autocomplete="${mode==='reg'?'new-password':'current-password'}">
+      <div class="actions"><button class="btn" id="ago">${mode==='login' ? 'Anmelden' : 'Konto erstellen'}</button></div>
+    </div>`;
+    $('#tl').onclick = () => { mode='login'; draw(); };
+    $('#tr').onclick = () => { mode='reg'; draw(); };
+    $('#ago').onclick = submit;
+  };
+  const submit = async () => {
+    const email = $('#aemail').value.trim(), password = $('#apw').value, out = $('#amsg'); out.innerHTML = '';
+    const btn = $('#ago'); btn.disabled = true;
+    try {
+      if (mode === 'login'){
+        const {error} = await sb.auth.signInWithPassword({email, password});
+        if (error) throw error;
+        await loadSession(); location.hash = '#/konto'; return;
+      }
+      if (password.length < 8) throw new Error('Das Passwort muss mindestens 8 Zeichen lang sein.');
+      let data;
+      if (firm){
+        if (!$('#rname').value.trim()) throw new Error('Bitte gib den Firmennamen an.');
+        data = {account_type:'company', company_name:$('#rname').value.trim(), contact_person:$('#rcontact').value.trim(), company_type:$('#rtype').value, company_address:$('#raddr').value.trim(), phone:$('#rphone').value.trim()};
+        const parts = data.contact_person.split(' '); data.first_name = parts[0] || ''; data.last_name = parts.slice(1).join(' ');
+      } else {
+        if (!$('#rfn').value.trim() || !$('#rln').value.trim()) throw new Error('Bitte gib Vor- und Nachnamen an.');
+        data = {account_type:'private', first_name:$('#rfn').value.trim(), last_name:$('#rln').value.trim(), phone:$('#rphone').value.trim()};
+      }
+      const {data:res, error} = await sb.auth.signUp({email, password, options:{data}});
+      if (error) throw error;
+      if (res.session){ await loadSession(); location.hash = '#/konto'; }
+      else { out.innerHTML = msg('Fast geschafft! Wir haben dir eine E-Mail zur Bestätigung geschickt. Bitte bestätige sie und melde dich danach an.', 'ok'); mode = 'login'; }
+    } catch (e) {
+      out.innerHTML = msg(nice(e).includes('Invalid login') ? 'E-Mail oder Passwort ist falsch.' : nice(e));
+    } finally { btn.disabled = false; }
+  };
+  draw();
+}
+
+// ================= INSERAT ERSTELLEN =================
+function viewCreate(){
+  if (!S.user) return needLogin('Bitte melde dich an, um ein Inserat zu erstellen.');
+  let companyId = null;
+  if (isCompany()){
+    const m = S.members.find(m => m.active && (m.role === 'admin' || m.can_listings));
+    if (!m){ app.innerHTML = `<div class="panel"><h2>Kein Firmenprofil</h2><p>Dein Firmenprofil ist noch nicht angelegt oder du hast keine Berechtigung für Inserate.</p></div>`; return; }
+    companyId = m.company_id;
+  }
+  app.innerHTML = `<h2>Inserat erstellen</h2><div class="panel">
+    <label>Angebotsart</label><select id="c_type">${Object.entries(OFFER).filter(([k]) => !isCompany() || k === 'rental').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+    <div id="c_legal"></div>
+    <label>Titel</label><input id="c_title" maxlength="120" placeholder="z. B. Helle 2-Zimmer-Wohnung mit Balkon">
+    <label>Beschreibung</label><textarea id="c_desc"></textarea>
+    <div class="row">
+      <div><label>Bezirk</label><select id="c_dist">${DISTRICTS.map(d=>`<option>${d}</option>`).join('')}</select></div>
+      <div><label>PLZ</label><input id="c_zip" inputmode="numeric" maxlength="5"></div>
+      <div><label>Straße (optional)</label><input id="c_street"></div>
+    </div>
+    <div class="row">
+      <div><label>Kaltmiete (€)</label><input id="c_cold" inputmode="decimal"></div>
+      <div><label>Nebenkosten (€)</label><input id="c_extra" inputmode="decimal"></div>
+      <div><label>Zimmer</label><input id="c_rooms" inputmode="decimal"></div>
+      <div><label>Fläche (m²)</label><input id="c_area" inputmode="decimal"></div>
+      <div><label>Einzugsdatum</label><input id="c_move" type="date"></div>
+      <div><label>Kaution (€)</label><input id="c_dep" inputmode="decimal"></div>
+      <div id="c_endw"><label>Mietende</label><input id="c_end" type="date"></div>
+    </div>
+    <label>Ausstattung</label>
+    <div class="chk"><label><input type="checkbox" id="c_furn"> Möbliert</label><label><input type="checkbox" id="c_bal"> Balkon</label><label><input type="checkbox" id="c_kit"> Einbauküche</label><label><input type="checkbox" id="c_lift"> Aufzug</label><label><input type="checkbox" id="c_pets"> Haustiere erlaubt</label><label><input type="checkbox" id="c_wbs"> WBS erforderlich</label></div>
+    <label>Energieausweis</label>
+    <select id="c_ec"><option value="">Bitte wählen</option><option value="vorhanden">Liegt vor</option><option value="beantragt">Beantragt</option><option value="nicht_erforderlich">Nicht erforderlich</option></select>
+    <div class="row"><div><label>Energieklasse</label><input id="c_ecl" maxlength="2"></div><div><label>Energiebedarf/-verbrauch (kWh/m²a)</label><input id="c_ecv" inputmode="decimal"></div><div><label>Energieträger</label><input id="c_ecc" placeholder="z. B. Fernwärme"></div></div>
+    <label>Besondere Bedingungen (optional)</label><input id="c_terms">
+    <div id="c_swap" style="display:none"><h3>Gesuchte Wohnung (Tausch)</h3><div class="row">
+      <div><label>Wunschbezirk</label><select id="s_dist"><option value="">Egal</option>${DISTRICTS.map(d=>`<option>${d}</option>`).join('')}</select></div>
+      <div><label>Zimmer</label><input id="s_rooms" inputmode="decimal"></div><div><label>Fläche (m²)</label><input id="s_area" inputmode="decimal"></div><div><label>Max. Warmmiete (€)</label><input id="s_max" inputmode="decimal"></div></div>
+      <label>Weitere Wünsche</label><input id="s_wish"></div>
+    <label>Fotos (bis zu 8)</label><input type="file" id="c_files" accept="image/*" multiple>
+    <div id="c_msg"></div>
+    <div class="note">Dein Inserat wird vor der Veröffentlichung kurz geprüft.</div>
+    <button class="btn" id="c_go">Inserat einreichen</button></div>`;
+  const upd = () => {
+    const t = $('#c_type').value;
+    $('#c_swap').style.display = t === 'swap' ? 'block' : 'none';
+    $('#c_endw').style.display = ['sublet','room_sublet'].includes(t) ? 'block' : 'none';
+    $('#c_legal').innerHTML = ['sublet','room_sublet'].includes(t) ? `<div class="note">${LEGAL_SUBLET}</div>` : (['takeover','successor','swap'].includes(t) ? `<div class="note">${LEGAL_TAKEOVER}</div>` : '');
+  };
+  $('#c_type').onchange = upd; upd();
+  $('#c_go').onclick = async () => {
+    const out = $('#c_msg'); out.innerHTML = ''; const btn = $('#c_go');
+    try {
+      const title = $('#c_title').value.trim(); if (!title) throw new Error('Bitte gib einen Titel an.');
+      const cold = num($('#c_cold').value), extra = num($('#c_extra').value);
+      if (cold == null) throw new Error('Bitte gib die Kaltmiete an.');
+      if (!$('#c_ec').value) throw new Error('Bitte mache eine Angabe zum Energieausweis.');
+      const files = [...$('#c_files').files].slice(0, 8);
+      btn.disabled = true; btn.textContent = 'Wird gespeichert …';
+      const row = {owner_id:S.user.id, company_id:companyId, offer_type:$('#c_type').value, status:'pending', title, description:$('#c_desc').value.trim()||null,
+        district:$('#c_dist').value, zip:$('#c_zip').value.trim()||null, street:$('#c_street').value.trim()||null,
+        cold_rent:cold, extra_costs:extra, warm_rent:cold + (extra||0), rooms:num($('#c_rooms').value), area_sqm:num($('#c_area').value),
+        move_in:$('#c_move').value||null, rent_end:$('#c_end').value||null, deposit:num($('#c_dep').value),
+        furnished:$('#c_furn').checked, balcony:$('#c_bal').checked, kitchen:$('#c_kit').checked, elevator:$('#c_lift').checked, pets_allowed:$('#c_pets').checked, wbs_required:$('#c_wbs').checked,
+        energy_certificate:$('#c_ec').value, energy_class:$('#c_ecl').value.trim()||null, energy_value:num($('#c_ecv').value), energy_carrier:$('#c_ecc').value.trim()||null,
+        special_terms:$('#c_terms').value.trim()||null};
+      if (row.offer_type === 'swap') Object.assign(row, {swap_district:$('#s_dist').value||null, swap_rooms:num($('#s_rooms').value), swap_area_sqm:num($('#s_area').value), swap_max_warm_rent:num($('#s_max').value), swap_wishes:$('#s_wish').value.trim()||null});
+      const {data:l, error} = await sb.from('listings').insert(row).select('id').single();
+      if (error) throw error;
+      let i = 0;
+      for (const f of files){
+        const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
+        const path = `${S.user.id}/${l.id}-${i}-${Date.now()}.${ext}`;
+        const up = await sb.storage.from('listing-images').upload(path, f, {contentType:f.type});
+        if (up.error) throw up.error;
+        const ins = await sb.from('listing_images').insert({listing_id:l.id, path, sort:i});
+        if (ins.error) throw ins.error;
+        i++;
+      }
+      app.innerHTML = `<div class="panel"><h2>Danke! Dein Inserat wurde eingereicht.</h2><p>Es wird kurz geprüft und danach in der Wohnungssuche angezeigt. Den Status siehst du unter „Mein Konto“.</p><a class="btn" href="#/konto">Zu meinen Inseraten</a></div>`;
+    } catch (e) { out.innerHTML = msg(nice(e)); btn.disabled = false; btn.textContent = 'Inserat einreichen'; }
+  };
+}
+
+// ================= NACHRICHTEN =================
+async function viewMessages(){
+  if (!S.user) return needLogin('Bitte melde dich an, um deine Nachrichten zu sehen.');
+  app.innerHTML = '<div class="empty">Lädt …</div>';
+  const [{data:convs, error}, {data:unr}] = await Promise.all([
+    sb.from('conversations').select('*, listings(title)').order('last_message_at', {ascending:false}),
+    sb.from('messages').select('conversation_id').is('read_at', null).neq('sender_id', S.user.id)]);
+  if (error){ app.innerHTML = msg(nice(error)); return; }
+  const unread = {}; (unr||[]).forEach(m => unread[m.conversation_id] = (unread[m.conversation_id]||0) + 1);
+  app.innerHTML = `<h2>Nachrichten</h2><div class="panel">${(convs||[]).length ? convs.map(c => `
+    <div class="li" onclick="location.hash='#/nachrichten/${c.id}'"><div><b>${esc(c.listings?.title || 'Gelöschte Anzeige')}</b><br><span class="meta">${c.seeker_id === S.user.id ? 'Deine Anfrage' : 'Anfrage an dich'} · ${dt(c.last_message_at)}${c.closed ? ' · geschlossen' : ''}</span></div>
+    <div class="tags">${unread[c.id] ? `<span class="badge">${unread[c.id]} neu</span>` : ''}<span class="tag gray">${STATUS[c.status]}</span></div></div>`).join('') : '<div class="empty">Noch keine Unterhaltungen. Kontaktiere einen Vermieter über eine Wohnungsanzeige.</div>'}</div>`;
+}
+async function viewThread(id){
+  if (!S.user) return needLogin('Bitte melde dich an.');
+  const [{data:c, error}, {data:ms}] = await Promise.all([
+    sb.from('conversations').select('*, listings(title)').eq('id', id).maybeSingle(),
+    sb.from('messages').select('*').eq('conversation_id', id).order('created_at')]);
+  if (error || !c){ app.innerHTML = '<div class="panel">Unterhaltung nicht gefunden.</div>'; return; }
+  const seeker = c.seeker_id === S.user.id;
+  await sb.from('messages').update({read_at:new Date().toISOString()}).eq('conversation_id', id).neq('sender_id', S.user.id).is('read_at', null);
+  await sb.from('notifications').update({is_read:true}).eq('user_id', S.user.id).eq('link', '/nachrichten/' + id);
+  const {data:hist} = await sb.from('inquiry_status_history').select('*').eq('conversation_id', id).order('created_at', {ascending:false}).limit(1);
+  app.innerHTML = `<a href="#/nachrichten">← Alle Nachrichten</a>
+  <div class="panel" style="margin-top:10px"><h2>${esc(c.listings?.title || 'Anzeige')}</h2>
+    <div class="tags"><span class="tag">Status: ${STATUS[c.status]}</span>${c.closed ? '<span class="tag gray">Geschlossen</span>' : ''}</div>
+    ${hist?.[0] ? `<p class="meta">Zuletzt geändert: ${dt(hist[0].created_at)}${hist[0].note ? ' · ' + esc(hist[0].note) : ''}</p>` : ''}
+    ${!seeker ? `<div class="row"><div><label>Bearbeitungsstatus ändern</label><select id="stsel">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===c.status?'selected':''}>${v}</option>`).join('')}</select></div><div><label>Notiz (optional)</label><input id="stnote"></div></div>
+    <div class="actions"><button class="btn sm dark" id="stbtn">Status speichern</button><button class="btn sm sec" id="closebtn">${c.closed ? 'Wieder öffnen' : 'Unterhaltung schließen'}</button></div><div id="stmsg"></div>` : ''}
+    <div class="msgs" id="msgs">${(ms||[]).map(m => `<div class="m ${m.sender_id===S.user.id?'me':''}">${esc(m.body)}<small>${dt(m.created_at)}</small></div>`).join('')}</div>
+    ${c.closed ? '<div class="note">Diese Unterhaltung ist geschlossen.</div>' : `<textarea id="mtext" placeholder="Antwort schreiben …"></textarea><div id="mmsg"></div><button class="btn" id="msend">Senden</button>`}
+  </div>`;
+  const box = $('#msgs'); box.scrollTop = box.scrollHeight;
+  if ($('#msend')) $('#msend').onclick = async () => {
+    const body = $('#mtext').value.trim(); if (!body) return;
+    const {error:e} = await sb.from('messages').insert({conversation_id:id, sender_id:S.user.id, body});
+    if (e) $('#mmsg').innerHTML = msg(nice(e)); else viewThread(id);
+  };
+  if ($('#stbtn')){
+    $('#stbtn').onclick = async () => {
+      const {error:e} = await sb.rpc('set_inquiry_status', {p_conv:id, p_status:$('#stsel').value, p_note:$('#stnote').value.trim()||null});
+      if (e) $('#stmsg').innerHTML = msg(nice(e)); else viewThread(id);
+    };
+    $('#closebtn').onclick = async () => { await sb.from('conversations').update({closed:!c.closed}).eq('id', id); viewThread(id); };
+  }
+}
+
+// ================= MERKLISTE =================
+async function viewFavs(){
+  if (!S.user) return needLogin('Bitte melde dich an, um Wohnungen zu merken.');
+  app.innerHTML = '<div class="empty">Lädt …</div>';
+  const {data:favs} = await sb.from('favorites').select('listing_id').eq('user_id', S.user.id);
+  const ids = (favs||[]).map(f => f.listing_id);
+  favIds = new Set(ids);
+  if (!ids.length){ app.innerHTML = '<h2>Merkliste</h2><div class="empty">Du hast noch keine Wohnungen gemerkt.</div>'; return; }
+  const {data:ls} = await sb.from('listings').select('*, company_profiles(name,company_type,verification,logo_path), listing_images(path,sort)').in('id', ids);
+  const ok = (ls||[]).filter(l => l.status === 'active');
+  const gone = ids.filter(i => !ok.find(l => l.id === i));
+  app.innerHTML = `<h2>Merkliste</h2>${gone.length ? `<div class="note">${gone.length} gemerkte Anzeige${gone.length>1?'n sind':' ist'} nicht mehr verfügbar (deaktiviert oder gelöscht). <button class="btn sm sec" id="cleanfav">Entfernen</button></div>` : ''}<div class="grid">${ok.map(listingCard).join('')}</div>`;
+  if ($('#cleanfav')) $('#cleanfav').onclick = async () => { for (const g of gone) await sb.from('favorites').delete().eq('user_id', S.user.id).eq('listing_id', g); viewFavs(); };
+}
+
+// ================= MEIN KONTO =================
+async function viewAccount(){
+  if (!S.user) return location.hash = '#/anmelden';
+  app.innerHTML = '<div class="empty">Lädt …</div>';
+  const p = S.profile || {};
+  const cids = S.members.map(m => m.company_id);
+  let q = sb.from('listings').select('*').order('created_at', {ascending:false});
+  q = cids.length ? q.or(`owner_id.eq.${S.user.id},company_id.in.(${cids.join(',')})`) : q.eq('owner_id', S.user.id);
+  const {data:mine} = await q;
+  let html = `<h2>Mein Konto</h2><div class="panel"><div class="tags"><span class="tag ${isCompany()?'dark':''}">${isCompany()?'Firmenkonto':'Privatkonto'}</span>${p.is_admin ? '<span class="tag warn">Administrator</span>' : ''}</div>
+    <p><b>${esc([p.first_name, p.last_name].filter(Boolean).join(' ') || 'Ohne Namen')}</b><br><span class="meta">${esc(S.user.email)}${p.phone ? ' · ' + esc(p.phone) : ''}</span></p>
+    <button class="btn sec sm" id="logout">Abmelden</button></div>`;
+  for (const m of S.members){
+    const c = m.company_profiles;
+    html += `<div class="panel"><h3>${esc(c.name)}</h3><div class="tags"><span class="tag ${c.verification==='verified'?'ok':'gray'}">${VERIF[c.verification]}</span><span class="tag">${esc(m.role === 'admin' ? 'Firmenadministrator' : 'Mitarbeiter')}</span>${c.inquiries_paused ? '<span class="tag warn">Anfragen pausiert</span>' : ''}</div>
+      ${m.role === 'admin' ? `<div class="actions"><button class="btn sm ${c.inquiries_paused?'':'dark'}" onclick="toggleCompanyPause('${c.id}',${!c.inquiries_paused})">${c.inquiries_paused ? 'Anfragen wieder aktivieren' : 'Neue Anfragen pausieren'}</button></div>
+      <label>Automatische Antwort bei pausierten Anfragen</label><input id="autoreply" value="${esc(c.auto_reply||'')}"><button class="btn sm sec" style="margin-top:8px" onclick="saveAutoReply('${c.id}')">Speichern</button>` : ''}</div>`;
+  }
+  html += `<h3>Meine Inserate</h3><div class="panel">${(mine||[]).length ? mine.map(l => `<div class="li" style="cursor:default"><div><a href="#/wohnung/${l.id}"><b>${esc(l.title)}</b></a><br><span class="meta">${esc(OFFER[l.offer_type])} · ${esc(l.district)} · ${eur(l.warm_rent)}</span></div>
+    <div class="actions"><span class="tag ${l.status==='active'?'ok':(l.status==='pending'?'gray':'warn')}">${LSTATUS[l.status]}</span>
+    ${['active','pending'].includes(l.status) ? `<button class="btn sm sec" onclick="setListing('${l.id}','inactive')">Deaktivieren</button>` : (l.status === 'inactive' ? `<button class="btn sm sec" onclick="setListing('${l.id}','pending')">Erneut einreichen</button>` : '')}
+    <button class="btn sm sec" onclick="togglePause('${l.id}',${!l.inquiries_paused})">${l.inquiries_paused ? 'Anfragen aktivieren' : 'Anfragen pausieren'}</button>
+    <button class="btn sm red" onclick="delListing('${l.id}')">Löschen</button></div></div>`).join('') : '<div class="empty">Du hast noch kein Inserat erstellt.</div>'}</div>`;
+  if (p.is_admin) html += '<div id="admin"></div>';
+  app.innerHTML = html;
+  $('#logout').onclick = async () => { await sb.auth.signOut(); location.hash = '#/'; };
+  if (p.is_admin) renderAdmin();
+}
+async function setListing(id, status){ const {error} = await sb.from('listings').update({status}).eq('id', id); if (error) alert(nice(error)); viewAccount(); }
+async function togglePause(id, v){ const {error} = await sb.from('listings').update({inquiries_paused:v}).eq('id', id); if (error) alert(nice(error)); viewAccount(); }
+async function delListing(id){ if (!confirm('Inserat wirklich endgültig löschen?')) return; const {error} = await sb.from('listings').delete().eq('id', id); if (error) alert(nice(error)); viewAccount(); }
+async function toggleCompanyPause(id, v){ const {error} = await sb.from('company_profiles').update({inquiries_paused:v}).eq('id', id); if (error) alert(nice(error)); await loadMembers(); viewAccount(); }
+async function saveAutoReply(id){ const {error} = await sb.from('company_profiles').update({auto_reply:$('#autoreply').value.trim()||null}).eq('id', id); alert(error ? nice(error) : 'Gespeichert.'); }
+
+// ================= ADMIN =================
+async function renderAdmin(){
+  const [{data:pend}, {data:comps}, {data:reps}] = await Promise.all([
+    sb.from('listings').select('id,title,district,offer_type,status,company_id,created_at').in('status', ['pending','active']).order('created_at', {ascending:false}).limit(50),
+    sb.from('company_profiles').select('*').order('created_at', {ascending:false}).limit(50),
+    sb.from('reports').select('*, listings(title)').eq('status','open').order('created_at', {ascending:false}).limit(30)]);
+  $('#admin').innerHTML = `<h2>Administrator</h2>
+  <div class="panel"><h3>Inserate prüfen</h3>${(pend||[]).map(l => `<div class="li" style="cursor:default"><div><a href="#/wohnung/${l.id}"><b>${esc(l.title)}</b></a><br><span class="meta">${esc(OFFER[l.offer_type])} · ${esc(l.district)} · ${l.company_id ? 'gewerblich' : 'privat'}</span></div>
+    <div class="actions"><span class="tag gray">${LSTATUS[l.status]}</span>
+    ${l.status==='pending' ? `<button class="btn sm" onclick="adminListing('${l.id}','active')">Freigeben</button><button class="btn sm sec" onclick="adminListing('${l.id}','rejected')">Ablehnen</button>` : ''}
+    <button class="btn sm red" onclick="adminListing('${l.id}','blocked')">Sperren</button></div></div>`).join('') || '<div class="empty">Keine Inserate.</div>'}</div>
+  <div class="panel"><h3>Firmen verifizieren</h3>${(comps||[]).map(c => `<div class="li" style="cursor:default"><div><b>${esc(c.name)}</b><br><span class="meta">${esc(COMPANY_TYPE[c.company_type])} · ${esc(c.email||'')} · ${esc(c.address||'')}</span></div>
+    <div class="actions"><span class="tag ${c.verification==='verified'?'ok':'gray'}">${VERIF[c.verification]}</span>
+    <button class="btn sm" onclick="adminVerify('${c.id}','verified')">Verifiziert</button><button class="btn sm sec" onclick="adminVerify('${c.id}','pending')">In Prüfung</button><button class="btn sm sec" onclick="adminVerify('${c.id}','unverified')">Zurücksetzen</button></div></div>`).join('') || '<div class="empty">Keine Firmen.</div>'}
+    <p class="meta">Setze „Verifiziert“ nur nach einer tatsächlichen Prüfung der Firma.</p></div>
+  <div class="panel"><h3>Offene Meldungen</h3>${(reps||[]).map(r => `<div class="li" style="cursor:default"><div><b>${esc(r.listings?.title||'Gelöschte Anzeige')}</b><br><span class="meta">${esc(r.reason)} · ${dt(r.created_at)}</span></div><button class="btn sm sec" onclick="adminReport('${r.id}')">Erledigt</button></div>`).join('') || '<div class="empty">Keine offenen Meldungen.</div>'}</div>`;
+}
+async function adminListing(id, status){ const {error} = await sb.from('listings').update({status}).eq('id', id); if (error) alert(nice(error)); renderAdmin(); }
+async function adminVerify(id, v){
+  const patch = {verification:v, verified_at: v==='verified' ? new Date().toISOString() : null, verified_by: v==='verified' ? S.user.id : null};
+  const {error} = await sb.from('company_profiles').update(patch).eq('id', id); if (error) alert(nice(error)); renderAdmin();
+}
+async function adminReport(id){ await sb.from('reports').update({status:'closed'}).eq('id', id); renderAdmin(); }
+
+// ================= RECHTLICHES (Platzhalter) =================
+function viewLegal(p){
+  const t = {impressum:'Impressum', datenschutz:'Datenschutzerklärung', nutzung:'Nutzungsbedingungen', kontakt:'Kontakt'}[p];
+  app.innerHTML = `<h2>${t}</h2><div class="panel"><div class="note"><b>Platzhalter.</b> Dieser Text muss vor der Veröffentlichung von einer fachkundigen Stelle erstellt bzw. rechtlich geprüft werden. Er stellt keine Rechtsberatung dar.</div>
+  <p>Hier folgen später die erforderlichen Angaben (z. B. Anbieterkennzeichnung, Datenverarbeitung über Supabase, Cookies/Speicherung, Löschung von Benutzerkonten).</p></div>`;
+}
+
+// ================= START =================
+loadSession().then(route);
+</script>
+</body>
+</html>
